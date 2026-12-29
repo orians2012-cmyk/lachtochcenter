@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="he">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>בואו לדיזינגוף סנטר — Dave 3D</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#17151d;color:#fff;font-family:system-ui,Arial;overflow:hidden}
+#game{position:relative;width:100vw;height:100dvh}canvas{display:block;width:100%;height:100%;touch-action:none}
+#hud{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
+.panel{background:#17151ddd;border:1px solid #65566e;border-radius:12px;padding:8px 12px;backdrop-filter:blur(5px);font-size:13px}
+#title{font-weight:900;font-size:17px}#status{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);max-width:90%;text-align:center}
+#joystick{position:absolute;bottom:22px;left:22px;width:126px;height:126px;border-radius:50%;background:#ffffff22;border:2px solid #ffffff70;touch-action:none}
+#knob{position:absolute;left:38px;top:38px;width:46px;height:46px;border-radius:50%;background:#e8b6e8;border:2px solid white}
+#buttons{position:absolute;right:16px;bottom:20px;display:flex;flex-direction:column;gap:8px}
+button{border:1px solid #b99ac3;background:#302738ed;color:white;border-radius:12px;padding:11px 14px;font-weight:700}
+#hint{position:absolute;right:12px;top:64px;max-width:230px}
+#share{pointer-events:auto}
+@media(min-width:700px){#joystick{width:140px;height:140px}#knob{left:45px;top:45px}}
+</style>
+</head>
+<body>
+<div id="game">
+<div id="hud"><div class="panel"><div id="title">🐈 בואו לדיזינגוף סנטר</div><div>דייב • חיפוש 67 הסכינים</div></div><div class="panel"><b id="count">0 / 67</b><br><span id="floor">קומת כניסה</span></div></div>
+<div id="hint" class="panel">גררי את הג'ויסטיק כדי ללכת. גררי על המסך כדי לסובב את המצלמה. התקרבי לפריטים ולחצי אסיפה.</div>
+<div id="joystick"><div id="knob"></div></div>
+<div id="buttons"><button id="collect">✦ איסוף / שיחה</button><button id="jump">קפיצה</button><button id="share">שיתוף</button></div>
+<div id="status" class="panel">ברוכה הבאה דייב! מצאי את 67 פריטי האספנות.</div>
+</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const game=document.querySelector('#game'), status=document.querySelector('#status'), countEl=document.querySelector('#count'),floorEl=document.querySelector('#floor');
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xaaa9b0);scene.fog=new THREE.Fog(0xaaa9b0,35,105);
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,180);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;game.prepend(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff,0x66566d,2));
+const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(-15,28,12);sun.castShadow=true;scene.add(sun);
+const mats={floor:new THREE.MeshStandardMaterial({color:0xb9b2aa}),wall:new THREE.MeshStandardMaterial({color:0xddd5ca}),dark:new THREE.MeshStandardMaterial({color:0x38323e}),pink:new THREE.MeshStandardMaterial({color:0xf18bc4}),green:new THREE.MeshStandardMaterial({color:0x526b59}),glass:new THREE.MeshStandardMaterial({color:0x83a7ac,transparent:true,opacity:.65}),yellow:new THREE.MeshStandardMaterial({color:0xe9d34f}),purple:new THREE.MeshStandardMaterial({color:0x9b79b4})};
+function box(x,y,z,w,h,d,mat,group=scene){let m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;group.add(m);return m}
+function textSprite(txt,color='#fff'){let c=document.createElement('canvas');c.width=512;c.height=128;let g=c.getContext('2d');g.fillStyle='rgba(30,25,35,.8)';g.roundRect(4,4,504,120,22);g.fill();g.font='bold 48px Arial';g.textAlign='center';g.fillStyle=color;g.fillText(txt,256,82);let t=new THREE.CanvasTexture(c);let s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true}));s.scale.set(4.5,1.1,1);return s}
+const floorY=[0,5,10,15], floorNames=['קומת כניסה','קומה 1','קומה 2','הגג'];
+// Four spacious floors, connected by visible stair cores.
+for(let f=0;f<4;f++){
+ let y=floorY[f];box(0,y-0.25,0,44,.5,36,mats.floor);
+ for(let x=-21;x<=21;x+=7){box(x,y+1.5,-18,.18,3,.18,mats.dark);box(x,y+1.5,18,.18,3,.18,mats.dark)}
+ if(f<3){
+  // shopfronts around central atrium
+  for(let i=0;i<6;i++){let x=-17+i*6.8;box(x,y+1.5,-14,5.5,3,.35,mats.wall);box(x,y+1.3,-13.78,4.6,2.1,.12,[mats.glass,mats.pink,mats.green,mats.purple][i%4]);let sign=textSprite(['אופנה','מוזיקה','בילי','קפה','גיימינג','מתנות'][i]);sign.position.set(x,y+3.5,-13.4);scene.add(sign)}
+  for(let i=0;i<4;i++){let z=-7+i*5;box(-20,y+1.5,z,.35,3,3,mats.wall);box(-19.78,y+1.3,z, .12,2,2.3,mats.glass);box(20,y+1.5,z,.35,3,3,mats.wall)}
+ }
+ // atrium railings
+ for(let x=-8;x<=8;x+=2)box(x,y+1.1,0,.12,1.2,.12,mats.dark);
+ box(0,y+1.1,-8,16,.12,.12,mats.dark);box(0,y+1.1,8,16,.12,.12,mats.dark);
+}
+// staircases on one side
+for(let f=0;f<3;f++){let y=floorY[f];for(let i=0;i<10;i++){let step=box(16+i*.45,y+.25+i*.5,8-i*.85,.9,.5,1.6,mats.wall);step.rotation.z=-.12}box(18.3,y+2.8,3.8,2.2,.25,8,mats.dark)}
+// roof details / parkour platforms
+for(let i=0;i<7;i++){let p=box(-15+i*5,15.5+i%2*.4,8-i*2.1,3.4,.55,2.6,i%2?mats.pink:mats.purple);p.userData.parkour=true}
+let roofSign=textSprite('ROOFTOP PARKOUR','#ffe0f2');roofSign.position.set(0,19,-9);scene.add(roofSign);
+for(let i=0;i<8;i++){let flag=box(-18+i*5,16.8,-16,.9,.9,.12,new THREE.MeshStandardMaterial({color:[0xe65c79,0xf2a45b,0xf2dc60,0x60b67a,0x629cda,0x9d75c5][i%6]}))}
+let bill=textSprite('BILLIE EILISH • MUSIC CORNER','#b8e8b4');bill.position.set(-12,4,-10);scene.add(bill);
+// Dave, stylized human avatar with cat ears
+const dave=new THREE.Group();scene.add(dave);
+let body= new THREE.Mesh(new THREE.CapsuleGeometry(.48,.9,5,10),mats.dark);body.position.y=1.2;body.castShadow=true;dave.add(body);
+let head=new THREE.Mesh(new THREE.SphereGeometry(.48,20,16),new THREE.MeshStandardMaterial({color:0xe5c9c1}));head.position.y=2.15;dave.add(head);
+let hair=new THREE.Mesh(new THREE.SphereGeometry(.5,18,12),mats.dark);hair.scale.set(1.1,.65,1);hair.position.set(0,2.38,0);dave.add(hair);
+for(let x of [-.29,.29]){let ear=new THREE.Mesh(new THREE.ConeGeometry(.2,.65,4),mats.dark);ear.position.set(x,2.85,0);ear.rotation.z=x<0?-.2:.2;dave.add(ear)}
+for(let x of [-.18,.18]){let eye=new THREE.Mesh(new THREE.SphereGeometry(.045,8,8),mats.dark);eye.position.set(x,2.17,.42);dave.add(eye)}
+let legs=[];for(let x of [-.23,.23]){let leg=box(x,.4,0,.22,.8,.25,mats.dark,dave);legs.push(leg)}
+dave.position.set(0,0,4);
+// NPCs
+function npc(name,x,z,color,extra=''){let g=new THREE.Group();g.position.set(x,0,z);scene.add(g);let mm=new THREE.MeshStandardMaterial({color});let torso=new THREE.Mesh(new THREE.CapsuleGeometry(.42,.8,4,8),mm);torso.position.y=1.15;g.add(torso);let h=new THREE.Mesh(new THREE.SphereGeometry(.4,16,12),new THREE.MeshStandardMaterial({color:0xe8c9bc}));h.position.y=2.05;g.add(h);let label=textSprite(name);label.position.y=2.9;g.add(label);for(let x of [-.55,.55])box(x,.95,0,.12,.55,.13,new THREE.MeshStandardMaterial({color:0xf0d6d5}),g);return {name,g}}
+const npcs=[npc('אוריאן',-5,3,0x927ba8),npc('לורן',5,3,0xc68ba7),npc('גלי',-6,9,0x9b8cb7),npc('יונתן',6,9,0x829b8c),npc('מלכת סצנה',14,-5,0xff78c6),npc('מונסטר למון',10,-5,0xe8d94c)];
+// Pride flag on Monster Lemon
+box(10,2.1,-4.45,.55,.35,.08,new THREE.MeshStandardMaterial({color:0x64b5e9}));
+const collectibles=[];
+for(let i=0;i<67;i++){let f=Math.floor(i/17);if(f>3)f=3;let x=-17+(i*11%34),z=-12+(i*17%24);if(i===66){f=3;x=14;z=11}let obj=new THREE.Group();let blade=new THREE.Mesh(new THREE.ConeGeometry(.16,.85,4),new THREE.MeshStandardMaterial({color:0xd9e0e8,metalness:.8,roughness:.22}));blade.rotation.z=-Math.PI/2;blade.position.x=.25;obj.add(blade);let handle=box(-.3,0,0,.55,.15,.2,mats.dark,obj);obj.position.set(x,floorY[f]+.8,z);scene.add(obj);collectibles.push({obj,f,found:false})}
+let collected=0,queenReward=false,lemonReward=false,parkReward=false,camYaw=0,joy={x:0,y:0},jump=0;
+function say(t){status.textContent=t}
+function setFloor(f){dave.position.y=floorY[f];floorEl.textContent=floorNames[f];say('עברת ל'+floorNames[f]);}
+function interact(){let target=collectibles.find(c=>!c.found&&c.f===Math.round(dave.position.y/5)&&c.obj.position.distanceTo(dave.position)<2.3);if(target){target.found=true;target.obj.visible=false;collected++;countEl.textContent=collected+(queenReward?10:0)+(parkReward?5:0)+' / 67';say('✨ מצאת פריט אספנות!');return}
+ let n=npcs.find(n=>n.g.position.distanceTo(dave.position)<3.2&&Math.abs(n.g.position.y-dave.position.y)<1);if(n){if(n.name==='מלכת סצנה'&&!queenReward){queenReward=true;collected+=10;say('🌸 מלכת סצנה העניקה לך 10 סכינים במתנה!')}else if(n.name==='מונסטר למון'&&!lemonReward){lemonReward=true;say('🍋 קיבלת בוסט ריצה בדיוני לחמש שניות!');boostUntil=performance.now()+5000}else say(n.name+': היי דייב!');countEl.textContent=Math.min(67,collected)+' / 67';return}say('אין משהו קרוב. חפשי מאחורי החנויות!')}
+let boostUntil=0;
+document.querySelector('#collect').onclick=interact;
+document.querySelector('#jump').onclick=()=>{jump=.25;say('קפיצה! נסי לעבור בין הפלטפורמות בגג.')};
+document.querySelector('#share').onclick=async()=>{let url=location.href;if(navigator.share){try{await navigator.share({title:'בואו לדיזינגוף סנטר',url})}catch(e){}}else{try{await navigator.clipboard.writeText(url);say('הקישור הועתק!')}catch(e){say('אפשר להעתיק את כתובת המשחק משורת הכתובת.')}}};
+let joyEl=document.querySelector('#joystick'),knob=document.querySelector('#knob'),active=false;
+function joyMove(e){let r=joyEl.getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2,len=Math.hypot(dx,dy),k=Math.min(42,len),a=Math.atan2(dy,dx);joy.x=Math.cos(a)*k/42;joy.y=Math.sin(a)*k/42;knob.style.transform=`translate(${joy.x*40}px,${joy.y*40}px)`}
+joyEl.addEventListener('pointerdown',e=>{active=true;joyEl.setPointerCapture(e.pointerId);joyMove(e)});joyEl.addEventListener('pointermove',e=>{if(active)joyMove(e)});function endJoy(){active=false;joy.x=joy.y=0;knob.style.transform=''}joyEl.addEventListener('pointerup',endJoy);joyEl.addEventListener('pointercancel',endJoy);
+let keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key==='e')interact()});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+let dragging=false,lastX=0;renderer.domElement.addEventListener('pointerdown',e=>{if(e.clientX>innerWidth*.28){dragging=true;lastX=e.clientX}});addEventListener('pointerup',()=>dragging=false);addEventListener('pointermove',e=>{if(dragging){camYaw-=(e.clientX-lastX)*.006;lastX=e.clientX}});
+let last=performance.now();
+function animate(now){let dt=Math.min(.04,(now-last)/1000);last=now;let forward=(keys.w||keys.arrowup?-1:0)+(keys.s||keys.arrowdown?1:0)-joy.y;let side=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+joy.x;let dir=new THREE.Vector3(side,0,forward);if(dir.length()>1)dir.normalize();let speed=boostUntil>now?8:4.3;let worldDir=new THREE.Vector3(dir.x*Math.cos(camYaw)+dir.z*Math.sin(camYaw),0,-dir.x*Math.sin(camYaw)+dir.z*Math.cos(camYaw));dave.position.addScaledVector(worldDir,speed*dt);dave.position.x=THREE.MathUtils.clamp(dave.position.x,-20,20);dave.position.z=THREE.MathUtils.clamp(dave.position.z,-16,16);if(worldDir.length()>.05)dave.rotation.y=Math.atan2(worldDir.x,worldDir.z);if(jump>0){dave.position.y+=jump; jump-=dt*2.5}else{let f=Math.round(dave.position.y/5);dave.position.y=THREE.MathUtils.lerp(dave.position.y,floorY[f],.15)}
+// Stairwell floor transitions near stair landing
+if(dave.position.x>16.5&&dave.position.z<9&&dave.position.z>0){let f=Math.round(dave.position.y/5);if(f<3&&dave.position.z<2.5){setFloor(f+1);dave.position.x=16;dave.position.z=7}else if(f>0&&dave.position.z>7.5){setFloor(f-1);dave.position.x=16;dave.position.z=7}}
+let target=new THREE.Vector3(dave.position.x+Math.sin(camYaw)*7,dave.position.y+5.1,dave.position.z+Math.cos(camYaw)*7);camera.position.lerp(target,.12);camera.lookAt(dave.position.x,dave.position.y+1.25,dave.position.z);
+renderer.render(scene,camera);requestAnimationFrame(animate)}
+requestAnimationFrame(animate);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body></html>
